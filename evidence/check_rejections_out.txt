@@ -1,0 +1,10 @@
+[AC2] cancelled-ticket rejection check: 6 cancelled tickets
+[AC2] replay TKT-0000-7638: HTTP 409 detail=cancelled_ticket
+[AC2] replay TKT-0001-3176: HTTP 409 detail=cancelled_ticket
+[AC2] replay TKT-0002-1878: HTTP 409 detail=cancelled_ticket
+[AC2] replay TKT-0003-1672: HTTP 409 detail=cancelled_ticket
+[AC2] replay TKT-0004-9294: HTTP 409 detail=cancelled_ticket
+[AC2] replay TKT-0005-2066: HTTP 409 detail=cancelled_ticket
+[AC2] replay: 6 cancelled tickets re-scanned, all answered HTTP 409 cancelled_ticket
+[AC2] cancelled tickets accepted in DB (must be 0): 0
+[AC2] RESULT: PASS - all cancelled tickets rejected (409 observed live, zero records written)
