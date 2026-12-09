@@ -33,47 +33,51 @@ INFO  [alembic.runtime.migration] Running upgrade  -> 0001, check-in tables (uni
 Tables after migration (psql \dt): alembic_version, check_in_records,
 interaction_records, tickets.
 
-## 3. Fixture seeding (300 tickets, 6 cancelled = 2%, 15 duplicates = 5%)
+## 3. Fixture seeding
+
+Scan mix per the ticket ("300 次扫码签到，其中 5% 重复扫码、2% 使用已取消的票"):
+the 5% duplicates and 2% cancelled are subsets of the 300 scans — 279 first
+scans + 15 duplicate scans + 6 cancelled scans = 300 scans over 285 tickets
+(279 valid + 6 cancelled).
 
 ```
 $ python seed_fixtures.py
-seeded: total=300 cancelled=6 valid=294 duplicates=15 requests=315 -> <repo-root>\evidence\scan_plan.json
+seeded: total=285 cancelled=6 valid=279 duplicates=15 requests=300 -> <repo-root>\evidence\scan_plan.json
 ```
 
 ## 4. Load test (real Locust run against the stub over HTTP)
 
 ```
-$ python -m locust -f locustfile.py --headless -u 300 -r 8 --run-time 60s --host http://127.0.0.1:8901 --csv evidence/locust --only-summary
+$ python -m locust -f locustfile.py --headless -u 285 -r 8 --run-time 60s --host http://127.0.0.1:8901 --csv evidence/locust --only-summary
 
-Response time percentiles (approximated)  [abridged to the percentile block]
+Response time percentiles (approximated)
 Type     Name                                                                                  50%    66%    75%    80%    90%    95%    98%    99%  99.9% 99.99%   100% # reqs
 --------|--------------------------------------------------------------------------------|--------|------|------|------|------|------|------|------|------|------|------|------
-POST     POST /api/v1/checkin [cancelled]                                                       69     69     72     72    100    100    100    100    100    100    100      6
-POST     POST /api/v1/checkin [duplicate]                                                       33     50     59     73     85     88     88     88     88     88     88     15
-POST     POST /api/v1/checkin [first]                                                           77     87     97    130    160    210    550    550    550    550    550    294
-         Aggregated                                                                             76     85     96    120    160    210    540    550    550    550    550    315
+POST     POST /api/v1/checkin [cancelled]                                                      490    490    500    500    539    539    539    539    539    539    539      6
+POST     POST /api/v1/checkin [duplicate]                                                       77    240    240    240    250    260    260    260    260    260    260     15
+POST     POST /api/v1/checkin [first]                                                           67     71     77    100    220    310    410    410    546    546    546    279
+         Aggregated                                                                             67     72     84    140    240    310    460    500    546    546    546    300
 ```
 
-Exactly 315 requests = the plan (294 first scans of valid tickets + 6 scans of
-cancelled tickets + 15 duplicate scans); 0 unexpected failures. The stat names
-split the response semantics: the [cancelled] rows are the 409 rejections.
-Raw stats committed as evidence/locust_stats.csv (Aggregated "95%" = 210, i.e.
-210 ms).
+Exactly 300 scans = the plan (279 first + 15 duplicate + 6 cancelled); 0
+unexpected failures. The stat names split the response semantics: the
+[cancelled] rows are the 409 rejections. Raw stats committed as
+evidence/locust_stats.csv (Aggregated "95%" = 310, i.e. 310 ms).
 
 ## 5. AC1 check script output (real SQL against PostgreSQL)
 
 ```
 $ python checks/check_idempotency.py
 [AC1] idempotency check  db=127.0.0.1:5433/checkin_test
-[AC1] plan: total=300 valid=294 duplicate_scans=15
-[AC1] live check-in rows: 294 across 294 tickets
+[AC1] plan: total=285 valid=279 duplicate_scans=15
+[AC1] live check-in rows: 279 across 279 tickets
 [AC1] tickets with >1 live rows: 0
 [AC1] duplicate-scanned tickets with !=1 live rows: 0
 [AC1] soft-deleted rows present (excluded from all counts): 0
 [AC1] RESULT: PASS - no duplicate check-in records
 ```
 
-(294 rows across 294 distinct tickets proves the 15 duplicate scans created no
+(279 rows across 279 distinct tickets proves the 15 duplicate scans created no
 second rows; per-ticket HAVING count(*) > 1 query returned empty.)
 
 ## 6. AC2 check script output
@@ -100,7 +104,7 @@ rejections are observed directly, not inferred from DB state alone.
 
 ```
 $ python checks/check_interactions.py
-[INT] live interaction records: 294 (expected 294)
+[INT] live interaction records: 279 (expected 279)
 [INT] orphan interaction records (no check-in): 0
 [INT] check-ins without interaction record: 0
 [INT] check-ins with >1 interaction records: 0
@@ -112,14 +116,13 @@ $ python checks/check_interactions.py
 ```
 $ python checks/build_report.py
 report written: <repo-root>\report.md
-P95=210ms verdict=PASS requests=315
+P95=310ms verdict=PASS requests=300
 ```
 
-report.md states: **P95 = 210 ms — PASS** (target: strictly below 500 ms),
-computed by Locust from all 315 check-in endpoint responses (Aggregated row);
-the raw CSV is committed as evidence/locust_stats.csv. The builder also
-verifies the request count equals the plan (315) and would state FAIL
-otherwise.
+report.md states: **P95 = 310 ms — PASS** (target: strictly below 500 ms),
+computed by Locust from all 300 check-in scans (Aggregated row); the raw CSV
+is committed as evidence/locust_stats.csv. The builder also verifies the
+request count equals the plan (300) and would state FAIL otherwise.
 
 ## 9. Full pytest suite
 
@@ -135,7 +138,7 @@ tests/test_checks.py::test_ac2_all_cancelled_tickets_rejected PASSED      [ 50%]
 tests/test_checks.py::test_interaction_records_written_correctly PASSED   [ 75%]
 tests/test_checks.py::test_ac3_report_states_p95_and_verdict PASSED      [100%]
 
-============================== 4 passed in 1.00s ==============================
+============================== 4 passed in 1.07s ==============================
 ```
 
 ## 10. Per-AC gates (verify_gates.py)
@@ -143,11 +146,11 @@ tests/test_checks.py::test_ac3_report_states_p95_and_verdict PASSED      [100%]
 ```
 $ python verify_gates.py
 [PASS] AC1: duplicate scans produce no duplicate check-in records (check script output)
-       1 passed in 0.76s
+       1 passed in 2.29s
 [PASS] AC2: all cancelled tickets rejected
-       1 passed in 0.77s
+       1 passed in 1.13s
 [PASS] AC3: report states whether check-in API P95 is below 500 ms
-       2 passed in 0.78s
+       2 passed in 0.95s
 ============================================================
 ALL GATES: PASS
 ```
@@ -163,10 +166,11 @@ ALL GATES: PASS
   returning the original record — same-instant racing duplicates are covered
   because the duplicate scan is fired immediately after the first scan of the
   same ticket by a concurrently spawned user.
-- AC2: for all 6 cancelled tickets the script proves zero live check-in rows
-  and zero interaction records (joined through check-in).
-- AC3: report.md contains the measured P95 (210 ms, read from the committed
+- AC2: two layers — live replay of all 6 cancelled tickets against the API
+  observes HTTP 409 cancelled_ticket for every one, and the database proves
+  zero live check-in rows and zero interaction rows for each.
+- AC3: report.md contains the measured P95 (310 ms, read from the committed
   locust_stats.csv Aggregated row) and an explicit PASS verdict against the
   500 ms target; the pytest gate recomputes the verdict from the CSV itself
   (PASS iff P95 < 500) and asserts the report's request count equals the scan
-  plan (315), so a fabricated PASS or a short run cannot slip through.
+  plan (300), so a fabricated PASS or a short run cannot slip through.

@@ -1,4 +1,4 @@
-[INT] live interaction records: 294 (expected 294)
+[INT] live interaction records: 279 (expected 279)
 [INT] orphan interaction records (no check-in): 0
 [INT] check-ins without interaction record: 0
 [INT] check-ins with >1 interaction records: 0

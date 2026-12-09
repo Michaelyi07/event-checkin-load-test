@@ -183,13 +183,18 @@ def test_reset() -> dict:
 
 @app.post("/api/v1/test/seed")
 def test_seed() -> dict:
-    """Seed 300 fictional tickets for one event; cancel 2% (6 tickets)."""
+    """Seed 285 fictional tickets (279 valid + 6 cancelled) for one event.
+
+    The ticket scenario is 300 check-in SCANS of which 5% are duplicates and
+    2% use cancelled tickets, so 285 distinct tickets receive first scans
+    (279 valid + 6 cancelled) and 15 valid tickets get a second scan:
+    279 + 15 + 6 = 300 scans."""
     import random
 
     rng = random.Random(2975)  # deterministic fixture
     event_id = "evt-2975-demo"
     tickets: list[Ticket] = []
-    for i in range(300):
+    for i in range(285):
         tickets.append(
             Ticket(
                 event_id=event_id,

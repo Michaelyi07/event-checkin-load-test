@@ -23,9 +23,10 @@ SCAN_PLAN_FILE = os.environ.get(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "evidence", "scan_plan.json"),
 )
 
-TOTAL = 300
-CANCELLED = 6    # 2%
-DUPLICATES = 15  # 5%
+TOTAL_CHECKINS = 300
+CANCELLED = 6    # 2% of the 300 scans
+DUPLICATES = 15  # 5% of the 300 scans
+TOTAL_TICKETS = 285  # 279 valid (each scanned once, 15 of them also re-scanned) + 6 cancelled
 
 
 def post(path: str) -> dict:
@@ -41,9 +42,9 @@ def main() -> None:
     reset = post("/api/v1/test/reset")
     assert reset.get("ok"), reset
     seed = post("/api/v1/test/seed")
-    assert seed["total"] == TOTAL and seed["cancelled"] == CANCELLED, seed
+    assert seed["total"] == TOTAL_TICKETS and seed["cancelled"] == CANCELLED, seed
 
-    valid = seed["valid_codes"]                      # 294 codes
+    valid = seed["valid_codes"]                      # 279 codes
     cancelled = seed["cancelled_codes"]              # 6 codes
     rng = random.Random(2975)
     duplicate_codes = sorted(rng.sample(valid, DUPLICATES))
@@ -51,7 +52,10 @@ def main() -> None:
     # First scan covers every ticket once (cancelled ones get rejected);
     # duplicate scans hit 15 valid tickets a second time (possibly racing the
     # first scan in the same second - the idempotency mechanism must hold).
-    first_scan_codes = cancelled + valid
+    first_scan_codes = cancelled + valid             # 285 scans (6 rejected + 279 accepted)
+    # 300 check-in scans total: 279 first + 15 duplicate + 6 cancelled; the 5%
+    # duplicates and 2% cancelled are subsets of the 300 scans (order wording:
+    # 300 次扫码签到，其中 5% 重复扫码、2% 使用已取消的票).
     plan = {
         "event_id": seed["event_id"],
         "total": seed["total"],

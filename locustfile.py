@@ -1,14 +1,15 @@
 """Locust load test: a 300-person event check-in peak.
 
 Scenario (ticket scope): 300 QR-scan check-ins within the 15 minutes before
-the event starts; 5% of scans are duplicates (a second scan of a ticket that
-has already checked in — duplicates may race with the first scan at the same
-instant, which is exactly the idempotency boundary the check verifies);
-2% of scans use cancelled tickets.
+the event starts, OF WHICH 5% are duplicate scans (a second scan of a ticket
+that has already checked in — duplicates may race with the first scan at the
+same instant) and 2% use cancelled tickets. Request mix: 279 first scans +
+15 duplicate scans + 6 cancelled-ticket scans = 300 scans over 285 tickets.
 
 Profiles:
-- default (compressed verification run): 300 users spawned at 8/s for a 60 s
-  run — the real 15-minute window compressed 22x, same request mix.
+- default (compressed verification run): 285 users spawned at 8/s for a 60 s
+  run — the real 15-minute window compressed 22x, same request mix (300 scans
+  total: the 15 duplicate scans are issued by 15 of the 285 users).
 - real 15-minute ramp (no compression): same file, CLI-only change:
   `locust -f locustfile.py --headless -u 300 -r 0.34 --run-time 920s --host ...`
 

@@ -83,8 +83,8 @@ Generated: {now} (delivery-date run)
 
 ## Scenario
 
-- 300 tickets for one fictional event; 300 first scans + 15 duplicate scans (5%) + 6 cancelled-ticket scans (2%) = 315 check-in requests total.
-- Profile used for this verification run: window-equivalent compressed spike — the real 15-minute window compressed to a 60-second run (22x), 300 users spawned at 8/s, no think time; identical request mix (every ticket scanned once, 15 valid tickets scanned twice, 6 cancelled tickets scanned). The real 15-minute schedule runs the same locustfile with -u 300 -r 0.34 --run-time 920s.
+- 285 tickets for one fictional event (279 valid + 6 cancelled); 279 first scans + 15 duplicate scans (5%) + 6 cancelled-ticket scans (2%) = 300 check-in scans total.
+- Profile used for this verification run: window-equivalent compressed spike — the real 15-minute window compressed to a 60-second run (22x), 285 users spawned at 8/s, no think time; identical request mix (every ticket scanned once, 15 valid tickets scanned twice, 6 cancelled tickets scanned). The real 15-minute schedule runs the same locustfile with -u 285 -r 0.34 --run-time 920s.
 - Endpoint under test: POST /api/v1/checkin (S3-MINI check-in API stub, FastAPI + SQLAlchemy 2 + PostgreSQL 16).
 
 ## AC3 verdict — check-in API P95 (target < 500 ms)

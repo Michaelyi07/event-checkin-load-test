@@ -1,6 +1,6 @@
 [AC1] idempotency check  db=127.0.0.1:5433/checkin_test
-[AC1] plan: total=300 valid=294 duplicate_scans=15
-[AC1] live check-in rows: 294 across 294 tickets
+[AC1] plan: total=285 valid=279 duplicate_scans=15
+[AC1] live check-in rows: 279 across 279 tickets
 [AC1] tickets with >1 live rows: 0
 [AC1] duplicate-scanned tickets with !=1 live rows: 0
 [AC1] soft-deleted rows present (excluded from all counts): 0
