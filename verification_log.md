@@ -48,7 +48,27 @@ seeded: total=285 cancelled=6 valid=279 duplicates=15 requests=300 -> <repo-root
 ## 4. Load test (real Locust run against the stub over HTTP)
 
 ```
-$ python -m locust -f locustfile.py --headless -u 285 -r 8 --run-time 60s --host http://127.0.0.1:8901 --csv evidence/locust --only-summary
+$ python -m locust -f locustfile.py --headless -u 285 -r 0.34 --run-time 920s --host http://127.0.0.1:8901 --csv evidence/locust --csv-full-history --only-summary
+
+Response time percentiles (approximated)
+Type     Name                                                                                  50%    66%    75%    80%    90%    95%    98%    99%  99.9% 99.99%   100% # reqs
+--------|--------------------------------------------------------------------------------|--------|------|------|------|------|------|------|------|------|------|------|------
+POST     POST /api/v1/checkin [cancelled]                                                       16     16     19     19    119    119    119    119    119    119    119      6
+POST     POST /api/v1/checkin [duplicate]                                                       14     15     16     17     17     45     45     45     45     45     45     15
+POST     POST /api/v1/checkin [first]                                                           16     17     18     19     24     36     51     75     91     91     91    279
+         Aggregated                                                                             15     17     18     18     24     39     52     86    119    119    119    300
+```
+
+Exactly 300 scans = the plan (279 first + 15 duplicate + 6 cancelled); 0
+unexpected failures. The run spans the order's real 15-minute window:
+evidence/locust_stats_history.csv timestamps cover 918 seconds (~15.3 min).
+The [cancelled] rows are the 409 rejections. Raw stats committed as
+evidence/locust_stats.csv (Aggregated "95%" = 39, i.e. 39 ms).
+
+### 4b. Additional peak-comparison run (60-second compressed spike, archived)
+
+```
+$ python -m locust -f locustfile.py --headless -u 285 -r 8 --run-time 60s --host http://127.0.0.1:8901 --csv evidence/peak_60s/locust --only-summary
 
 Response time percentiles (approximated)
 Type     Name                                                                                  50%    66%    75%    80%    90%    95%    98%    99%  99.9% 99.99%   100% # reqs
@@ -59,10 +79,9 @@ POST     POST /api/v1/checkin [first]                                           
          Aggregated                                                                             67     72     84    140    240    310    460    500    546    546    546    300
 ```
 
-Exactly 300 scans = the plan (279 first + 15 duplicate + 6 cancelled); 0
-unexpected failures. The stat names split the response semantics: the
-[cancelled] rows are the 409 rejections. Raw stats committed as
-evidence/locust_stats.csv (Aggregated "95%" = 310, i.e. 310 ms).
+This is a SEPARATE, earlier run (22x compressed window, stricter in-flight
+concurrency), archived under evidence/peak_60s/ as an additional comparison;
+the AC3 verdict is judged on the 15-minute verification run above.
 
 ## 5. AC1 check script output (real SQL against PostgreSQL)
 

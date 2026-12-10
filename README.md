@@ -57,9 +57,10 @@ python -m uvicorn checkin_stub.app:app --host 127.0.0.1 --port 8901
 export CHECKIN_BASE_URL=http://127.0.0.1:8901
 python seed_fixtures.py
 
-# 4) load test — window-equivalent compressed profile (15 min -> 60 s, 22x)
-python -m locust -f locustfile.py --headless -u 285 -r 8 --run-time 60s --host http://127.0.0.1:8901 --csv evidence/locust
-#    real 15-minute ramp (no compression): -u 285 -r 0.34 --run-time 920s
+# 4) load test — the order's real 15-minute window (verification run)
+python -m locust -f locustfile.py --headless -u 285 -r 0.34 --run-time 920s --host http://127.0.0.1:8901 --csv evidence/locust
+#    additional 60-second compressed-spike comparison (archived under evidence/peak_60s/):
+#    python -m locust -f locustfile.py --headless -u 285 -r 8 --run-time 60s --host http://127.0.0.1:8901 --csv evidence/peak_60s/locust
 
 # 5) checks + report (real SQL against PG; report embeds the outputs)
 python checks/check_idempotency.py | tee evidence/check_idempotency_out.txt

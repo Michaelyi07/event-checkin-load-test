@@ -77,6 +77,21 @@ def main() -> int:
     inter = read_out("check_interactions_out.txt")
 
     now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+
+    # Additional peak-comparison run (60 s compressed spike), if archived
+    peak_lines = ""
+    peak_path = os.path.join(EVIDENCE_DIR, "peak_60s", "locust_stats.csv")
+    if os.path.exists(peak_path):
+        with open(peak_path, encoding="utf-8") as fh:
+            prows = list(csv.DictReader(fh))
+        pagg = next(r for r in prows if r["Name"] == "Aggregated")
+        peak_lines = (
+            f"- 60-second compressed spike (SEPARATE archived run, evidence/peak_60s/): "
+            f"P95={pagg['95%']} ms, 100%={pagg['100%']} ms, requests={pagg['Request Count']}, "
+            f"failures={pagg['Failure Count']}. Same request mix, 285 users spawned at 8/s "
+            "(22x compression, stricter in-flight concurrency than the real window)."
+        )
+
     report = f"""# Load Test Report — Event Check-in Peak (300 attendees)
 
 Generated: {now} (delivery-date run)
@@ -84,10 +99,10 @@ Generated: {now} (delivery-date run)
 ## Scenario
 
 - 285 tickets for one fictional event (279 valid + 6 cancelled); 279 first scans + 15 duplicate scans (5%) + 6 cancelled-ticket scans (2%) = 300 check-in scans total.
-- Profile used for this verification run: window-equivalent compressed spike — the real 15-minute window compressed to a 60-second run (22x), 285 users spawned at 8/s, no think time; identical request mix (every ticket scanned once, 15 valid tickets scanned twice, 6 cancelled tickets scanned). The real 15-minute schedule runs the same locustfile with -u 285 -r 0.34 --run-time 920s.
+- **Verification run (the one AC3 is judged on): the order's real 15-minute window** — 285 users spawned at 0.34/s over ~14.5 minutes (`-u 285 -r 0.34 --run-time 920s`), no think time, identical request mix (every ticket scanned once, 15 valid tickets scanned twice, 6 cancelled tickets scanned). Raw CSVs: evidence/locust_stats.csv, evidence/locust_stats_history.csv.
 - Endpoint under test: POST /api/v1/checkin (S3-MINI check-in API stub, FastAPI + SQLAlchemy 2 + PostgreSQL 16).
 
-## AC3 verdict — check-in API P95 (target < 500 ms)
+## AC3 verdict — check-in API P95 over the real 15-minute window (target < 500 ms)
 
 **P95 = {p95_ms:.0f} ms — {verdict}** (target: strictly below 500 ms)
 
@@ -100,6 +115,10 @@ Per scan kind (Locust stat names keep the response semantics visible):
 ```
 {breakdown_lines}
 ```
+
+## Additional peak-comparison run (NOT the AC3 verdict source)
+
+{peak_lines if peak_lines else "(60 s compressed-spike archive not present)"}
 
 ## AC1 — duplicate scans create no duplicate check-in records (check script output)
 
@@ -121,7 +140,8 @@ Per scan kind (Locust stat names keep the response semantics visible):
 
 ## Notes
 
-- P95 is computed by Locust over all {req_count} check-in endpoint responses of this run (Aggregated row of evidence/locust_stats.csv); no warm-up samples are excluded (the compressed profile has no warm-up phase; every request is part of the spike).
+- The AC3 verdict above is computed by Locust from all {req_count} check-in endpoint responses of the 15-minute verification run (Aggregated row of evidence/locust_stats.csv; the stats_history CSV covers the full ~15-minute window).
+- The 60-second compressed spike is archived under evidence/peak_60s/ as an additional stressier comparison run; it is a separate run and is not the source of the AC3 verdict.
 - If the target had been missed, this report would state FAIL explicitly (per the delivery contract, an omitted verdict counts as failure).
 """
     out_path = os.path.join(ROOT, "report.md")
