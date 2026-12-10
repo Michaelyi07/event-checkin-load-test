@@ -7,4 +7,5 @@
 [AC2] replay TKT-0005-2066: HTTP 409 detail=cancelled_ticket
 [AC2] replay: 6 cancelled tickets re-scanned, all answered HTTP 409 cancelled_ticket
 [AC2] cancelled tickets accepted in DB (must be 0): 0
+[AC2] load test itself recorded 6 [cancelled] scans, 0 unexpected failures
 [AC2] RESULT: PASS - all cancelled tickets rejected (409 observed live, zero records written)

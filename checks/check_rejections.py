@@ -84,6 +84,31 @@ def main() -> int:
     print(f"[AC2] replay: {plan['cancelled_count']} cancelled tickets re-scanned, all answered HTTP 409 cancelled_ticket" if not accepted else f"[AC2] replay: {len(accepted)} cancelled tickets NOT rejected: {accepted}")
     print(f"[AC2] cancelled tickets accepted in DB (must be 0): {len(set(accepted))}")
 
+    # Cross-check the Locust load-test run itself: the [cancelled] stat rows
+    # record the scans that actually occurred during the peak (409 responses
+    # are marked success by the load-test contract, failures=0 means nothing
+    # unexpected). The count must equal the plan's cancelled_count.
+    stats_path = os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        "evidence", "locust_stats.csv",
+    )
+    try:
+        import csv as _csv
+        with open(stats_path, encoding="utf-8") as fh:
+            crow = next((r for r in _csv.DictReader(fh)
+                         if r["Name"].startswith("POST /api/v1/checkin [cancelled]")), None)
+        if crow is None:
+            violations.append("locust_stats.csv has no [cancelled] row")
+        else:
+            reqs, fails = int(crow["Request Count"]), int(crow["Failure Count"])
+            print(f"[AC2] load test itself recorded {reqs} [cancelled] scans, {fails} unexpected failures")
+            if reqs != plan["cancelled_count"]:
+                violations.append(f"load-test [cancelled] requests {reqs} != plan {plan['cancelled_count']}")
+            if fails != 0:
+                violations.append(f"load-test [cancelled] unexpected failures: {fails}")
+    except FileNotFoundError:
+        print("[AC2] load-test stats not found (skipping the load-test cross-check)")
+
     if violations:
         print("[AC2] RESULT: FAIL")
         for v in violations:
